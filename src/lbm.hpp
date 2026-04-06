@@ -295,7 +295,7 @@ public:
 			else print_error("Error in vtk_type(): Type not supported.");
 			return "";
 		}
-		inline void write_vtk(const string& path, const bool convert_to_si_units=true) { // write binary .vtk file
+		inline void write_vtk(const string& path, const bool convert_to_si_units=true, const bool print_saved=true) { // write binary .vtk file
 			float spacing = 1.0f;
 			T unit_conversion_factor = (T)1;
 			if(convert_to_si_units) {
@@ -313,7 +313,7 @@ public:
 				"ORIGIN "+to_string(origin.x)+" "+to_string(origin.y)+" "+to_string(origin.z)+"\n"
 				"SPACING "+to_string(spacing)+" "+to_string(spacing)+" "+to_string(spacing)+"\n"
 				"POINT_DATA "+to_string((ulong)Nx*(ulong)Ny*(ulong)Nz)+"\n"
-				"SCALARS data "+vtk_type()+" "+to_string(dimensions())+"\nLOOKUP_TABLE default\n"
+				"SCALARS "+ name +" "+vtk_type()+" "+to_string(dimensions())+"\nLOOKUP_TABLE default\n"
 			;
 			const uint chunk_size_MB = 4u*thread::hardware_concurrency(); // in MB; convert and write data in chunks, to reduce memory footprint and time for large memory allocation
 			const ulong chunk_elements = (1048576ull*(ulong)chunk_size_MB)/((ulong)dimensions()*sizeof(T));
@@ -334,9 +334,11 @@ public:
 			}
 			file.close();
 			delete[] data;
-			info.allow_printing.lock();
-			print_info("File \""+filename+"\" saved.");
-			info.allow_printing.unlock();
+			if(print_saved) {
+				info.allow_printing.lock();
+				print_info("File \""+filename+"\" saved.");
+				info.allow_printing.unlock();
+			}
 		}
 
 	public:
@@ -398,12 +400,12 @@ public:
 			for(uint domain=0u; domain<D; domain++) buffers[domain]->enqueue_write_to_device();
 			for(uint domain=0u; domain<D; domain++) buffers[domain]->finish_queue();
 		}
-		inline void write_host_to_vtk(const string& path="", const bool convert_to_si_units=true) { // write binary .vtk file
-			write_vtk(default_filename(path, name, ".vtk", lbm->get_t()), convert_to_si_units);
+		inline void write_host_to_vtk(const string& path="", const bool convert_to_si_units=true, const bool print_saved=true) { // write binary .vtk file
+			write_vtk(default_filename(path, name, ".vtk", lbm->get_t()), convert_to_si_units, print_saved);
 		}
-		inline void write_device_to_vtk(const string& path="", const bool convert_to_si_units=true) { // write binary .vtk file
+		inline void write_device_to_vtk(const string& path="", const bool convert_to_si_units=true, const bool print_saved=true) { // write binary .vtk file
 			read_from_device();
-			write_host_to_vtk(path, convert_to_si_units);
+			write_host_to_vtk(path, convert_to_si_units, print_saved);
 		}
 	};
 

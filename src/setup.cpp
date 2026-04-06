@@ -268,12 +268,132 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 } /**/
 
 
+/*void main_setup() { // aerodynamics of a cow; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint3 lbm_N = resolution(float3(1.0f, 2.0f, 1.0f), 2000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const float si_u = 1.5f;
+	const float si_length = 2.4f;
+	const float si_T = 10.0f;
+	const float si_nu=1.48E-5f, si_rho=0.1f;
+	const float lbm_length = 0.65f*(float)lbm_N.y;
+	const float lbm_u = 0.12f;
+	units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+	const float lbm_nu = units.nu(si_nu);
+	const ulong lbm_T = units.t(si_T);
+	print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+	LBM lbm(lbm_N, lbm_nu, 0.0f, 0.0f, -0.00001f, cb(lbm_N.y/4u), 3.0f);
+
+	uint seed = 42u;
+	for(ulong n=0ull; n<lbm.particles->length(); n++) {
+		lbm.particles->x[n] = random_symmetric(seed, 0.5f*lbm.size().x/4.0f);
+		lbm.particles->y[n] = random_symmetric(seed, 0.3f*lbm.size().y/4.0f)-0.4f*lbm.size().y;
+		lbm.particles->z[n] = random_symmetric(seed, 0.5f*lbm.size().z/4.0f)-0.3f*lbm.size().z;
+	}
+	// ###################################################################################### define geometry ######################################################################################
+	
+	Mesh* mesh = read_stl(get_exe_path()+"../stl/fense0.7.stl");
+	const float scale = lbm_length/1.2/std::max(std::max(mesh->get_bounding_box_size().x, mesh->get_bounding_box_size().y), mesh->get_bounding_box_size().z); // scale body and rotors to simulation box size
+	mesh->scale(scale);
+	const float3 offset = lbm.center()-mesh->get_bounding_box_center()-float3(0.0f, 10.0f, 70.0f); // move body and rotors to simulation box center
+	mesh->translate(offset);
+	//mesh->set_center(mesh->get_bounding_box_center()); // set center of meshes to their bounding box center
+	lbm.voxelize_mesh_on_device(mesh);
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		if(z==0u) lbm.flags[n] = TYPE_S; // solid floor
+		if(lbm.flags[n]!=TYPE_S) lbm.u.y[n] = lbm_u; // initialize y-velocity everywhere except in solid cells
+		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==Nz-1u){
+			//lbm.u.y[n] = lbm_u;
+			lbm.flags[n] = TYPE_E; // all other simulation box boundaries are inflow/outflow
+		} 
+		//if(y==0) lbm.flags[n] = TYPE_S; // solid floor
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_PARTICLES;
+#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+	lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+	lbm.run(0u, lbm_T); // initialize simulation
+	while(lbm.get_t()<=lbm_T) { // main simulation loop
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) lbm.graphics.write_frame();
+		lbm.run(1u, lbm_T);
+	}
+#else // GRAPHICS && !INTERACTIVE_GRAPHICS
+while(lbm.get_t()<=lbm_T) { // main simulation loop
+	//lbm.graphics.set_camera_free(float3(-0.727438f*(float)Nx,  0.264106f*(float)Ny, -0.088019f*(float)Nz),  151.0f,   8.8f, 100.0f);
+	//lbm.graphics.set_camera_centered( 180.5f,   0.7f, 100.0f, 1.000000f);
+	//lbm.graphics.set_camera_free(float3( 0.742021f*(float)Nx, -0.197528f*(float)Ny,  0.161510f*(float)Nz),   11.6f,  23.4f, 100.0f);
+	lbm.graphics.set_camera_free(float3(-0.727438f*(float)Nx,  0.264106f*(float)Ny, -0.088019f*(float)Nz),  155.2f,  13.2f, 100.0f);
+	if(lbm.get_t()%10u==0u) lbm.graphics.write_frame(get_exe_path()+"export/11/");
+	lbm.run(1u, lbm_T);
+}
+#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+} /**/
+
+
+/*void main_setup() { // aerodynamics of a cow; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint3 lbm_N = resolution(float3(1.0f, 4.0f, 1.0f), 2000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const float si_u = 2.0f;
+	const float si_length = 2.4f;
+	const float si_T = 10.0f;
+	const float si_nu=1.48E-5f, si_rho=0.1f;
+	const float lbm_length = 0.65f*(float)lbm_N.y;
+	const float lbm_u = 0.15f;
+	units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+	const float lbm_nu = units.nu(si_nu);
+	const ulong lbm_T = units.t(si_T);
+	print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+	LBM lbm(lbm_N, lbm_nu, 0.0f, 0.0f, -0.00001f, cb(lbm_N.y/4u), 3.0f);
+
+	uint seed = 42u;
+	for(ulong n=0ull; n<lbm.particles->length(); n++) {
+		lbm.particles->x[n] = random_symmetric(seed, 0.6f*lbm.size().x/4.0f);
+		lbm.particles->y[n] = random_symmetric(seed, 0.18f*lbm.size().y/4.0f)-0.42f*lbm.size().y;
+		lbm.particles->z[n] = random_symmetric(seed, 0.6f*lbm.size().z/4.0f)-0.3f*lbm.size().z;
+	}
+	// ###################################################################################### define geometry ######################################################################################
+	
+	Mesh* mesh = read_stl(get_exe_path()+"../stl/fense_shape2.stl");
+	const float scale = lbm_length/2.5/std::max(std::max(mesh->get_bounding_box_size().x, mesh->get_bounding_box_size().y), mesh->get_bounding_box_size().z); // scale body and rotors to simulation box size
+	mesh->scale(scale);
+	const float3 offset = lbm.center()-mesh->get_bounding_box_center()-float3(0.0f, 220.0f, 50.0f); // move body and rotors to simulation box center
+	mesh->translate(offset);
+	//mesh->set_center(mesh->get_bounding_box_center()); // set center of meshes to their bounding box center
+	lbm.voxelize_mesh_on_device(mesh);
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		if(z==0u) lbm.flags[n] = TYPE_S; // solid floor
+		if(lbm.flags[n]!=TYPE_S) lbm.u.y[n] = lbm_u; // initialize y-velocity everywhere except in solid cells
+		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==Nz-1u){
+			//lbm.u.y[n] = lbm_u;
+			lbm.flags[n] = TYPE_E; // all other simulation box boundaries are inflow/outflow
+		} 
+		//if(y==0) lbm.flags[n] = TYPE_S; // solid floor
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_PARTICLES;
+#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+	lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+	lbm.run(0u, lbm_T); // initialize simulation
+	while(lbm.get_t()<=lbm_T) { // main simulation loop
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) lbm.graphics.write_frame();
+		lbm.run(1u, lbm_T);
+	}
+#else // GRAPHICS && !INTERACTIVE_GRAPHICS
+while(lbm.get_t()<=lbm_T) { // main simulation loop
+	//lbm.graphics.set_camera_free(float3(-0.727438f*(float)Nx,  0.264106f*(float)Ny, -0.088019f*(float)Nz),  151.0f,   8.8f, 100.0f);
+	//lbm.graphics.set_camera_centered( 180.5f,   0.7f, 100.0f, 1.000000f);
+	//lbm.graphics.set_camera_free(float3( 0.742021f*(float)Nx, -0.197528f*(float)Ny,  0.161510f*(float)Nz),   11.6f,  23.4f, 100.0f);
+	if(lbm.get_t()%10u==0u) lbm.graphics.write_frame(get_exe_path()+"export/13/");
+	//lbm.graphics.set_camera_free(float3( 0.467679f*(float)Nx,  0.058767f*(float)Ny,  0.408938f*(float)Nz), -323.0f,  43.5f, 100.0f);
+	lbm.graphics.set_camera_free(float3( 0.014666f*(float)Nx,  0.121000f*(float)Ny,  1.320164f*(float)Nz), -271.7f,  69.9f, 100.0f);
+	lbm.run(1u, lbm_T);
+}
+#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+} /**/
 
 /*void main_setup() { // particle test; required extensions in defines.hpp: VOLUME_FORCE, FORCE_FIELD, MOVING_BOUNDARIES, PARTICLES, INTERACTIVE_GRAPHICS
 	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
 	const uint L = 128u;
 	const float Re = 1000.0f;
 	const float u = 0.1f;
+	const ulong lbm_T = 100000ull;
 	LBM lbm(L, L, L, units.nu_from_Re(Re, (float)(L-2u), u), 0.0f, 0.0f, -0.00001f, cb(L/4u), 2.0f);
 	// ###################################################################################### define geometry ######################################################################################
 	uint seed = 42u;
@@ -287,8 +407,139 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_S; // all non periodic
 	}); // ####################################################################### run simulation, export images and data ##########################################################################
 	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_STREAMLINES|VIS_PARTICLES;
-	lbm.run();
-} /**/
+	////////////////////////////////// option 1
+	//lbm.run();
+	////////////////////////////////// option 2
+	lbm.run(0, lbm_T); // initialize simulation
+	while(lbm.get_t()<lbm_T) {
+		#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			lbm.graphics.set_camera_centered( 148.3f,  15.4f, 100.0f, 0.472366f);
+			lbm.graphics.write_frame(get_exe_path()+"export/4/");
+		}
+		#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+		lbm.run(1u, lbm_T);
+	}
+}/**/
+
+
+//void main_setup() {
+//    // #################### Initial setup (unchanged) ####################
+//    const uint3 lbm_N = resolution(float3(20.0f, 40.0f, 1.0f), 1000u);
+//    const float si_u = 1.0f;
+//    const float si_length = 2.4f;
+//    const float si_T = 30.0f;  // total physical time 30 s
+//    const float si_nu=1.48E-5f, si_rho=1.225f;
+//    const float lbm_length = 0.65f*(float)lbm_N.y;
+//    const float lbm_u = 0.1f;
+//    units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+//    const float lbm_nu = units.nu(si_nu);
+//    const ulong lbm_T = units.t(si_T);
+//    print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+//    LBM lbm(lbm_N, lbm_nu);
+//
+//    // #################### Geometry setup (unchanged) ####################
+//    const float3x3 rotation = float3x3(1.0f);
+//    Mesh* mesh = read_stl(get_exe_path()+"../stl/city2.stl", lbm.size(), lbm.center(), rotation, lbm_length);
+//    mesh->translate(float3(0.0f, 1.0f-mesh->pmin.y+0.1f*lbm_length, 1.0f-mesh->pmin.z));
+//    lbm.voxelize_mesh_on_device(mesh);
+//
+//    // #################### Phase transition times ####################
+//    const ulong phase1_end = units.t(10.0f);  // end of phase 1 (10 s)
+//    const ulong phase2_end = units.t(20.0f);  // end of phase 2 (20 s)
+//
+//    // #################### Initialize boundaries and velocity field ####################
+//    const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); 
+//    parallel_for(lbm.get_N(), [&](ulong n) { 
+//        uint x=0u, y=0u, z=0u; 
+//        lbm.coordinates(n, x, y, z);
+//        if(z==0u) lbm.flags[n] = TYPE_S;  // bottom solid wall
+//        if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==Nz-1u) lbm.flags[n] = TYPE_E;  // inflow/outflow boundaries
+//    });
+//
+//    // #################### Visualization ####################
+//    lbm.graphics.visualization_modes = VIS_FLAG_SURFACE | VIS_Q_CRITERION | VIS_FLAG_LATTICE;
+//    
+//
+//    lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+//    lbm.run(0u, lbm_T);  // initialize simulation
+//
+//    // #################### Main simulation loop ####################
+//    while(lbm.get_t()<=lbm_T) {
+//        // Current physical time
+//        const float current_time = (float)lbm.get_t()/(float)units.t(1.0f);
+//        
+//        // Update velocity field by phase
+//        parallel_for(lbm.get_N(), [&](ulong n) {
+//            if(lbm.flags[n]!=TYPE_S) {
+//                if(lbm.get_t() <= phase1_end) {
+//                    // Phase 1: initial flow along +y
+//                    lbm.u.x[n] = 0.0f;
+//                    lbm.u.y[n] = lbm_u;
+//                }
+//                else if(lbm.get_t() <= phase2_end) {
+//                    // Phase 2: rotate flow direction
+//                    float rotation_progress = (float)(lbm.get_t()-phase1_end)/(float)(phase2_end-phase1_end);
+//                    float angle = rotation_progress * pi * 0.5f;  // rotate 90 deg
+//                    lbm.u.x[n] = lbm_u * sin(angle);
+//                    lbm.u.y[n] = lbm_u * cos(angle);
+//                }
+//                else {
+//                    // Phase 3: speed variation
+//                    float speed_factor = 1.0f + 0.5f * sin(2.0f*pi*(current_time-20.0f));
+//                    float current_lbm_u = lbm_u * speed_factor;
+//                    current_lbm_u = std::min(current_lbm_u, 0.1f);  // cap max speed
+//                    lbm.u.x[n] = current_lbm_u;
+//                    lbm.u.y[n] = 0.0f;
+//                }
+//            }
+//        });
+//
+//        // Output and visualization
+//        if(lbm.graphics.next_frame(lbm_T, 100000.0f)) {
+//            lbm.u.write_device_to_vtk();
+//            print_info("Time: " + to_string(current_time) + "s, Phase: " + 
+//                      to_string(lbm.get_t() <= phase1_end ? 1 : 
+//                              (lbm.get_t() <= phase2_end ? 2 : 3)));
+//        }
+//        
+//        // Advance one time step
+//        lbm.run(1u, lbm_T);
+//    }
+//
+//}
+
+/*void main_setup() { // particle test; required extensions in defines.hpp: VOLUME_FORCE, FORCE_FIELD, MOVING_BOUNDARIES, PARTICLES, INTERACTIVE_GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint L = 128u;
+	const float Re = 1000.0f;
+	const float u = 0.1f;
+	const ulong lbm_T = 100000ull;
+	LBM lbm(L, L, L, units.nu_from_Re(Re, (float)(L-2u), u), 0.0f, 0.0f, -0.0001f, cb(L/1u), 2.0f);
+	// ###################################################################################### define geometry ######################################################################################
+	uint seed = 42u;
+	for(ulong n=0ull; n<lbm.particles->length(); n++) {
+		lbm.particles->x[n] = random_symmetric(seed, 0.5f*lbm.size().x/4.0f);
+		lbm.particles->y[n] = random_symmetric(seed, 0.5f*lbm.size().y/4.0f);
+		lbm.particles->z[n] = random_symmetric(seed, 0.5f*lbm.size().z/4.0f);
+	}
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		if(z==Nz-1) lbm.u.y[n] = 0;
+		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_S; // all non periodic
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_STREAMLINES|VIS_PARTICLES;
+
+	lbm.run(0, lbm_T); // initialize simulation
+	while(lbm.get_t()<lbm_T) {
+		#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			lbm.graphics.set_camera_centered( 148.3f,  15.4f, 100.0f, 0.472366f);
+			lbm.graphics.write_frame(get_exe_path()+"export/4/");
+		}
+		#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+		lbm.run(1u, lbm_T);
+	}
+}/**/
 
 
 
@@ -551,7 +802,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 
 /*void main_setup() { // electric ducted fan (EDF); required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, MOVING_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
 	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
-	const uint3 lbm_N = resolution(float3(1.0f, 1.5f, 1.0f), 8000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const uint3 lbm_N = resolution(float3(1.0f, 1.5f, 1.0f), 5000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
 	const float lbm_Re = 1000000.0f;
 	const float lbm_u = 0.1f;
 	const ulong lbm_T = 180000ull;
@@ -567,23 +818,23 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	rotor->scale(scale);
 	stator->translate(lbm.center()-stator->get_bounding_box_center()-float3(0.0f, 0.2f*stator->get_max_size(), 0.0f)); // move stator and rotor to simulation box center
 	rotor->translate(lbm.center()-rotor->get_bounding_box_center()-float3(0.0f, 0.41f*stator->get_max_size(), 0.0f));
-	stator->set_center(stator->get_center_of_mass()); // set rotation center of mesh to its center of mass
-	rotor->set_center(rotor->get_center_of_mass());
+	stator->set_center(stator->get_bounding_box_center()); // set center of meshes to their bounding box center
+	rotor->set_center(rotor->get_bounding_box_center());
 	const float lbm_radius=0.5f*rotor->get_max_size(), omega=lbm_u/lbm_radius, domega=omega*(float)lbm_dt;
 	lbm.voxelize_mesh_on_device(stator, TYPE_S, center);
 	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
 		if(lbm.flags[n]==0u) lbm.u.y[n] = 0.3f*lbm_u;
 		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_E; // all non periodic
 	}); // ####################################################################### run simulation, export images and data ##########################################################################
-	lbm.graphics.visualization_modes = VIS_FLAG_SURFACE|VIS_Q_CRITERION;
+	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_Q_CRITERION;
 	lbm.run(0u, lbm_T); // initialize simulation
 	while(lbm.get_t()<lbm_T) { // main simulation loop
 		lbm.voxelize_mesh_on_device(rotor, TYPE_S, center, float3(0.0f), float3(0.0f, omega, 0.0f));
 		lbm.run(lbm_dt, lbm_T);
 		rotor->rotate(float3x3(float3(0.0f, 1.0f, 0.0f), domega)); // rotate mesh
 #if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
-		if(lbm.graphics.next_frame(lbm_T, 30.0f)) {
-			lbm.graphics.set_camera_centered(-70.0f+100.0f*(float)lbm.get_t()/(float)lbm_T, 2.0f, 60.0f, 1.284025f);
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			lbm.graphics.set_camera_centered(-151.7f,   0.4f, 100.0f, 0.606531f);
 			lbm.graphics.write_frame();
 		}
 #endif // GRAPHICS && !INTERACTIVE_GRAPHICS
@@ -637,7 +888,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	const float lbm_Re = 10000000.0f;
 	const float lbm_u = 0.075f;
 	const ulong lbm_T = 108000ull;
-	LBM lbm(lbm_N, 2u, 4u, 1u, units.nu_from_Re(lbm_Re, (float)lbm_N.x, lbm_u)); // run on 2x4x1 = 8 GPUs
+	LBM lbm(lbm_N, 1u, 1u, 1u, units.nu_from_Re(lbm_Re, (float)lbm_N.x, lbm_u)); // run on 2x4x1 = 8 GPUs
 	// ###################################################################################### define geometry ######################################################################################
 	const float size = 1.25f*lbm.size().x;
 	const float3 center = float3(lbm.center().x, 0.55f*size, lbm.center().z+0.05f*size);
@@ -649,16 +900,14 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 		if(lbm.flags[n]!=TYPE_S) lbm.u.y[n] = lbm_u;
 		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_E; // all non periodic
 	}); // ####################################################################### run simulation, export images and data ##########################################################################
-	lbm.graphics.visualization_modes = VIS_FLAG_LATTICE|VIS_FLAG_SURFACE|VIS_Q_CRITERION;
+	lbm.graphics.visualization_modes = VIS_FLAG_SURFACE|VIS_FIELD;
 #if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
 	lbm.write_status();
 	lbm.run(0u, lbm_T); // initialize simulation
 	while(lbm.get_t()<=lbm_T) { // main simulation loop
-		if(lbm.graphics.next_frame(lbm_T, 30.0f)) {
-			lbm.graphics.set_camera_free(float3(-1.435962f*(float)Nx, 0.364331f*(float)Ny, 1.344426f*(float)Nz), -205.0f, 36.0f, 74.0f); // top
-			lbm.graphics.write_frame(get_exe_path()+"export/top/");
-			lbm.graphics.set_camera_free(float3(-1.021207f*(float)Nx, -0.518006f*(float)Ny, 0.0f*(float)Nz), -137.0f, 0.0f, 74.0f); // bottom
-			lbm.graphics.write_frame(get_exe_path()+"export/bottom/");
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			lbm.graphics.set_camera_centered(  31.4f,  15.1f, 100.0f, 1.000000f);
+			lbm.graphics.write_frame(get_exe_path()+"export/3/");
 		}
 		lbm.run(1u, lbm_T);
 	}
@@ -666,8 +915,312 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 #else // GRAPHICS && !INTERACTIVE_GRAPHICS
 	lbm.run();
 #endif // GRAPHICS && !INTERACTIVE_GRAPHICS
-} /**/
+}/**/
 
+void main_setup() { // aerodynamics of a aneurysm; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint3 lbm_N = resolution(float3(16.0f, 12.0f, 28.0f), 8000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const float si_u = 0.22f;
+	const float si_length = 0.01f;
+	const float si_T = 10.0f;
+	const float si_nu= 3.8E-6f; // μ = 4 × 10⁻³ Pa·s, ν = μ / ρ= 3.773585E-6 m²/s
+	const float si_rho=1060.0f; // ρ = 1060 kg/m³
+	const float lbm_length = (float)lbm_N.y;
+	const float lbm_u = 0.22; 
+	const float lbm_u_outlet = 0.58; 
+	units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+	const float lbm_nu = units.nu(si_nu);
+	const ulong lbm_T = units.t(si_T);
+
+	const float3 inlet_normal = float3(0.0f, 0.0f, 1.0f);
+	const float3 outlet_normal = float3(0.1373f, -0.9f, -0.4f);
+
+	print_info("lbm.x = "+to_string(lbm_N.x));
+	print_info("lbm.y = "+to_string(lbm_N.y));	
+	print_info("lbm.z = "+to_string(lbm_N.z));
+	print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+	print_info("unit_m = "+to_string(units.si_x(1.0f)));
+	print_info("unit_kg = "+to_string(units.si_m(1.0f)));  
+	print_info("unit_s = "+to_string(units.si_t(1.0f)));
+	LBM lbm(lbm_N, lbm_nu);
+
+
+	// ###################################################################################### define geometry ######################################################################################
+	const float3x3 rotation = float3x3(1.0f);
+	Mesh* mesh = read_stl(get_exe_path()+"../stl/aneurysm_cylinder_thickness.stl"); 
+	const float scale = (0.9f*lbm_length)/mesh->get_bounding_box_size().y;
+	const float3 offset = lbm.center()-mesh->get_bounding_box_center(); // move body and rotors to simulation box center
+	print_info("scale = "+to_string(scale));
+	print_info("offset = "+to_string(offset.x)+", "+to_string(offset.y)+", "+to_string(offset.z));
+	
+	if(1) { // use (1) once to write flags-000000000.vtk (mergeVtk --initial-flags), then set back to (0)
+		Mesh* fillmesh = read_stl(get_exe_path()+"../stl/aneurysm_Smoothed_Centered_Normed_cm.stl");
+		fillmesh->scale(scale);
+		fillmesh->translate(offset);
+		fillmesh->set_center(fillmesh->get_bounding_box_center());
+		lbm.voxelize_mesh_on_device(fillmesh);
+		lbm.flags.write_device_to_vtk();
+		exit(0);
+	}
+	Mesh* cap0 = read_stl(get_exe_path()+"../stl/aneurysm_cap0_thickness.stl");
+	Mesh* cap1 = read_stl(get_exe_path()+"../stl/aneurysm_cap1_thickness.stl");
+	
+	
+	mesh->scale(scale);
+	cap0->scale(scale);
+	cap1->scale(scale);
+
+	mesh->translate(offset);
+	cap0->translate(offset);
+	cap1->translate(offset);
+
+	mesh->set_center(mesh->get_bounding_box_center()); // set center of meshes to their bounding box center
+	cap0->set_center(cap0->get_bounding_box_center());
+	cap1->set_center(cap1->get_bounding_box_center());
+	
+	lbm.voxelize_mesh_on_device(mesh);
+	lbm.voxelize_mesh_on_device(cap0, TYPE_E);
+	lbm.voxelize_mesh_on_device(cap1, TYPE_X);
+
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		if(lbm.flags[n]==TYPE_E) {
+			lbm.u.x[n] = lbm_u*inlet_normal.x;
+			lbm.u.y[n] = lbm_u*inlet_normal.y;
+			lbm.u.z[n] = lbm_u*inlet_normal.z;
+		}
+		if(lbm.flags[n]==TYPE_X) {
+			lbm.u.x[n] = lbm_u_outlet*outlet_normal.x;
+			lbm.u.y[n] = lbm_u_outlet*outlet_normal.y;
+			lbm.u.z[n] = lbm_u_outlet*outlet_normal.z;
+			lbm.flags[n] = TYPE_E;
+		}
+
+		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_E; // all other simulation box boundaries are solid walls
+
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_SURFACE|VIS_Q_CRITERION;
+	lbm.run(0u, lbm_T); // initialize simulation
+	//lbm.flags.write_device_to_vtk();
+
+#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+	lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+	//lbm.flags.write_host_to_vtk();
+	while(lbm.get_t()<=lbm_T) { // main simulation loop
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			// lbm.flags.write_device_to_vtk("GPU_flags.vtk");
+			// lbm.flags.write_host_to_vtk("CPU_flags.vtk");
+			lbm.graphics.write_frame();
+		}
+		lbm.run(1u, lbm_T);
+	}
+#else // GRAPHICS && !INTERACTIVE_GRAPHICS
+while(lbm.get_t()<=lbm_T) { // main simulation loop
+	if(lbm.get_t()%2000==0) {
+		//lbm.u.write_device_to_vtk();
+		//lbm.rho.write_device_to_vtk();
+	}
+	lbm.run(1u, lbm_T);
+}
+#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+} 
+
+
+
+
+/*void main_setup() { // aerodynamics of a aneurysm V1; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint3 lbm_N = resolution(float3(16.0f, 12.0f, 26.0f), 8000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const float si_u = 0.22f;
+	const float si_length = 0.01f;
+	const float si_T = 10.0f;
+	const float si_nu= 3.8E-6f; // μ = 4 × 10⁻³ Pa·s, ν = μ / ρ= 3.773585E-6 m²/s
+	const float si_rho=1060.0f; // ρ = 1060 kg/m³
+	const float lbm_length = (float)lbm_N.y;
+	const float lbm_u = 0.22; 
+	units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+	const float lbm_nu = units.nu(si_nu);
+	const ulong lbm_T = units.t(si_T);
+
+	const float3 inlet_normal = float3(0.0f, 0.0f, 1.0f);
+	print_info("lbm.x = "+to_string(lbm_N.x));
+	print_info("lbm.y = "+to_string(lbm_N.y));	
+	print_info("lbm.z = "+to_string(lbm_N.z));
+
+	print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+	print_info("unit_m = "+to_string(units.si_x(1.0f)));
+	print_info("unit_kg = "+to_string(units.si_m(1.0f)));  
+	print_info("unit_s = "+to_string(units.si_t(1.0f)));
+	LBM lbm(lbm_N, lbm_nu);
+
+
+	// ###################################################################################### define geometry ######################################################################################
+	const float3x3 rotation = float3x3(1.0f);
+	Mesh* mesh = read_stl(get_exe_path()+"../stl/aneurysm_cylinder_thickness.stl"); // https://www.thingiverse.com/thing:182114/files
+	Mesh* cap = read_stl(get_exe_path()+"../stl/aneurysm_cap_thickness.stl");
+	//Mesh* fillmesh = read_stl(get_exe_path()+"../stl/aneurysm_Smoothed_Centered_Normed_cm.stl");
+
+	const float scale = (0.9f*lbm_length)/mesh->get_bounding_box_size().y;//std::max(std::max(mesh->get_bounding_box_size().x, mesh->get_bounding_box_size().y), mesh->get_bounding_box_size().z); // scale body and rotors to simulation box size
+	mesh->scale(scale);
+	cap->scale(scale);
+	//fillmesh->scale(scale);
+	const float3 offset = lbm.center()-mesh->get_bounding_box_center(); // move body and rotors to simulation box center
+	mesh->translate(offset);
+	cap->translate(offset);
+	//fillmesh->translate(offset);
+	mesh->set_center(mesh->get_bounding_box_center()); // set center of meshes to their bounding box center
+	cap->set_center(cap->get_bounding_box_center());
+	//fillmesh->set_center(fillmesh->get_bounding_box_center());
+	print_info("scale = "+to_string(scale));
+	print_info("offset = "+to_string(offset.x)+", "+to_string(offset.y)+", "+to_string(offset.z));
+	print_info("mesh_center = "+to_string(mesh->get_bounding_box_center().x)+", "+to_string(mesh->get_bounding_box_center().y)+", "+to_string(mesh->get_bounding_box_center().z));
+	print_info("cap_center = "+to_string(cap->get_bounding_box_center().x)+", "+to_string(cap->get_bounding_box_center().y)+", "+to_string(cap->get_bounding_box_center().z));
+
+
+	// mesh->translate(float3(0.0f, 1.0f-mesh->pmin.y+0.1f*lbm_length, 1.0f-mesh->pmin.z)); // move mesh forward a bit and to simulation box bottom, keep in mind 1 cell thick box boundaries
+	// cap->translate(float3(0.0f, 1.0f-mesh->pmin.y+0.1f*lbm_length, 1.0f-mesh->pmin.z)); // move mesh forward a bit and to simulation box bottom, keep in mind 1 cell thick box boundaries
+	lbm.voxelize_mesh_on_device(mesh);
+	lbm.voxelize_mesh_on_device(cap, TYPE_E);
+	//lbm.run(0u, lbm_T); // initialize simulation
+	// lbm.flags.write_device_to_vtk();
+	//lbm.voxelize_mesh_on_device(cap, TYPE_E);
+	//lbm.voxelize_mesh_on_device(fillmesh);
+	//lbm.flags.write_device_to_vtk();
+	//exit(0);
+
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		//if(z==0u) lbm.flags[n] = TYPE_S; // solid floor
+		
+		if(lbm.flags[n]==TYPE_E) {
+			lbm.u.x[n] = lbm_u*inlet_normal.x;
+			lbm.u.y[n] = lbm_u*inlet_normal.y;
+			lbm.u.z[n] = lbm_u*inlet_normal.z;
+		}
+
+		// if(lbm.flags[n]!=TYPE_S) {
+		// 	lbm.u.y[n] = 0;
+		// 	lbm.u.x[n] = 0;
+		// 	lbm.u.z[n] = 0;
+		// } // initialize y-velocity everywhere except in solid cells
+		if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==0u||z==Nz-1u) lbm.flags[n] = TYPE_G; // all other simulation box boundaries are solid walls
+
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_SURFACE|VIS_Q_CRITERION;
+	lbm.run(0u, lbm_T); // initialize simulation
+	//lbm.flags.write_device_to_vtk();
+
+#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+	lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+	//lbm.flags.write_host_to_vtk();
+	while(lbm.get_t()<=lbm_T) { // main simulation loop
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			// lbm.flags.write_device_to_vtk("GPU_flags.vtk");
+			// lbm.flags.write_host_to_vtk("CPU_flags.vtk");
+			lbm.graphics.write_frame();
+		}
+		lbm.run(1u, lbm_T);
+	}
+#else // GRAPHICS && !INTERACTIVE_GRAPHICS
+while(lbm.get_t()<=lbm_T) { // main simulation loop
+	if(lbm.get_t()%2000==0) {
+		//lbm.u.write_device_to_vtk();
+		//lbm.rho.write_device_to_vtk();
+	}
+	lbm.run(1u, lbm_T);
+}
+#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+} 
+
+/*void main_setup() { // aerodynamics of a aneurysm; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
+	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
+	const uint3 lbm_N = resolution(float3(1.0f, 1.0f, 1.0f), 10000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
+	const float si_u = 36.4f;
+	const float si_length = 1.0f;
+	const float si_T = 10.0f;
+	const float si_nu=1.0508E-4f, si_rho=1000.0f;
+	const float lbm_length = (float)lbm_N.y;
+	const float lbm_u = 0.364f*500;
+	units.set_m_kg_s(lbm_length, lbm_u, 1.0f, si_length, si_u, si_rho);
+	const float lbm_nu = units.nu(si_nu);
+	const ulong lbm_T = units.t(si_T);
+
+	const float3 inlet_normal = float3(0.0f, 0.0f, 1.0f);
+	print_info("lbm.x = "+to_string(lbm_N.x));
+	print_info("lbm.y = "+to_string(lbm_N.y));	
+	print_info("lbm.z = "+to_string(lbm_N.z));
+
+	print_info("Re = "+to_string(to_uint(units.si_Re(si_length, si_u, si_nu))));
+	print_info("unit_m = "+to_string(units.si_x(1.0f)));
+	print_info("unit_kg = "+to_string(units.si_m(1.0f)));  
+	print_info("unit_s = "+to_string(units.si_t(1.0f)));
+	LBM lbm(lbm_N, lbm_nu);
+
+
+	// ###################################################################################### define geometry ######################################################################################
+	const float3x3 rotation = float3x3(1.0f);
+	Mesh* mesh = read_stl(get_exe_path()+"../stl/aneurysm_cylinder_thickness.stl"); // https://www.thingiverse.com/thing:182114/files
+	Mesh* cap = read_stl(get_exe_path()+"../stl/aneurysm_cap_thickness.stl");
+	//Mesh* fillmesh = read_stl(get_exe_path()+"../stl/aneurysm.stl");
+
+	const float scale = lbm_length/std::max(std::max(mesh->get_bounding_box_size().x, mesh->get_bounding_box_size().y), mesh->get_bounding_box_size().z); // scale body and rotors to simulation box size
+	mesh->scale(scale);
+	cap->scale(scale);
+	//fillmesh->scale(scale);
+	const float3 offset = lbm.center()-mesh->get_bounding_box_center(); // move body and rotors to simulation box center
+	mesh->translate(offset);
+	cap->translate(offset);
+	//fillmesh->translate(offset);
+	mesh->set_center(mesh->get_bounding_box_center()); // set center of meshes to their bounding box center
+	cap->set_center(cap->get_bounding_box_center());
+	//fillmesh->set_center(fillmesh->get_bounding_box_center());
+	print_info("scale = "+to_string(scale));
+	print_info("offset = "+to_string(offset.x)+", "+to_string(offset.y)+", "+to_string(offset.z));
+	print_info("mesh_center = "+to_string(mesh->get_bounding_box_center().x)+", "+to_string(mesh->get_bounding_box_center().y)+", "+to_string(mesh->get_bounding_box_center().z));
+	print_info("cap_center = "+to_string(cap->get_bounding_box_center().x)+", "+to_string(cap->get_bounding_box_center().y)+", "+to_string(cap->get_bounding_box_center().z));
+
+
+	// mesh->translate(float3(0.0f, 1.0f-mesh->pmin.y+0.1f*lbm_length, 1.0f-mesh->pmin.z)); // move mesh forward a bit and to simulation box bottom, keep in mind 1 cell thick box boundaries
+	// cap->translate(float3(0.0f, 1.0f-mesh->pmin.y+0.1f*lbm_length, 1.0f-mesh->pmin.z)); // move mesh forward a bit and to simulation box bottom, keep in mind 1 cell thick box boundaries
+	lbm.voxelize_mesh_on_device(mesh);
+	//lbm.run(0u, lbm_T); // initialize simulation
+	// lbm.flags.write_device_to_vtk();
+	lbm.voxelize_mesh_on_device(cap, TYPE_E);
+	//lbm.voxelize_mesh_on_device(fillmesh);
+	//lbm.flags.write_device_to_vtk();
+
+	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
+		//if(z==0u) lbm.flags[n] = TYPE_S; // solid floor
+		//if(lbm.flags[n]!=TYPE_S) lbm.u.y[n] = lbm_u; // initialize y-velocity everywhere except in solid cells
+		//if(x==0u||x==Nx-1u||y==0u||y==Ny-1u||z==Nz-1u) lbm.flags[n] = TYPE_E; // all other simulation box boundaries are inflow/outflow
+		if(lbm.flags[n]==TYPE_E) {
+			lbm.u.x[n] = lbm_u*inlet_normal.x;
+			lbm.u.y[n] = lbm_u*inlet_normal.y;
+			lbm.u.z[n] = lbm_u*inlet_normal.z;
+		}
+	}); // ####################################################################### run simulation, export images and data ##########################################################################
+	lbm.graphics.visualization_modes = VIS_FLAG_SURFACE|VIS_Q_CRITERION;
+	lbm.run(0u, lbm_T); // initialize simulation
+	//lbm.flags.write_device_to_vtk();
+
+#if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS)
+	lbm.graphics.set_camera_centered(-40.0f, 20.0f, 78.0f, 1.25f);
+	//lbm.flags.write_host_to_vtk();
+	while(lbm.get_t()<=lbm_T) { // main simulation loop
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) {
+			// lbm.flags.write_device_to_vtk("GPU_flags.vtk");
+			// lbm.flags.write_host_to_vtk("CPU_flags.vtk");
+			lbm.graphics.write_frame();
+		}
+		lbm.run(1u, lbm_T);
+	}
+#else // GRAPHICS && !INTERACTIVE_GRAPHICS
+while(lbm.get_t()<=lbm_T) { // main simulation loop
+	if(lbm.get_t()%2000==0) {
+		//lbm.u.write_device_to_vtk();
+	}
+	lbm.run(1u, lbm_T);
+}
+#endif // GRAPHICS && !INTERACTIVE_GRAPHICS
+} 
 
 
 /*void main_setup() { // Starship; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
@@ -793,8 +1346,8 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	const float3 offset = lbm.center()-plane->get_bounding_box_center(); // move plane and rotor to simulation box center
 	plane->translate(offset);
 	rotor->translate(offset);
-	plane->set_center(plane->get_center_of_mass()); // set rotation center of mesh to its center of mass
-	rotor->set_center(rotor->get_center_of_mass());
+	plane->set_center(plane->get_bounding_box_center()); // set center of meshes to their bounding box center
+	rotor->set_center(rotor->get_bounding_box_center());
 	const float lbm_radius=0.5f*rotor->get_max_size(), omega=-lbm_u/lbm_radius, domega=omega*(float)lbm_dt;
 	lbm.voxelize_mesh_on_device(plane);
 	const uint Nx=lbm.get_Nx(), Ny=lbm.get_Ny(), Nz=lbm.get_Nz(); parallel_for(lbm.get_N(), [&](ulong n) { uint x=0u, y=0u, z=0u; lbm.coordinates(n, x, y, z);
@@ -848,9 +1401,9 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	body->translate(offset);
 	main->translate(offset);
 	back->translate(offset);
-	body->set_center(body->get_center_of_mass()); // set rotation center of mesh to its center of mass
-	main->set_center(main->get_center_of_mass());
-	back->set_center(back->get_center_of_mass());
+	body->set_center(body->get_bounding_box_center()); // set center of meshes to their bounding box center
+	main->set_center(main->get_bounding_box_center());
+	back->set_center(back->get_bounding_box_center());
 	const float main_radius=0.5f*main->get_max_size(), main_omega=lbm_u/main_radius, main_domega=main_omega*(float)lbm_dt;
 	const float back_radius=0.5f*back->get_max_size(), back_omega=-lbm_u/back_radius, back_domega=back_omega*(float)lbm_dt;
 	lbm.voxelize_mesh_on_device(body);
@@ -888,6 +1441,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 
 
 
+
 /*void main_setup() { // Mercedes F1 W14 car; required extensions in defines.hpp: FP16S, EQUILIBRIUM_BOUNDARIES, MOVING_BOUNDARIES, SUBGRID, INTERACTIVE_GRAPHICS or GRAPHICS
 	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
 	const uint3 lbm_N = resolution(float3(1.0f, 2.0f, 0.5f), 4000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
@@ -914,9 +1468,9 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	body->translate(offset);
 	front_wheels->translate(offset);
 	back_wheels->translate(offset);
-	body->set_center(body->get_center_of_mass()); // set rotation center of mesh to its center of mass
-	front_wheels->set_center(front_wheels->get_center_of_mass());
-	back_wheels->set_center(back_wheels->get_center_of_mass());
+	body->set_center(body->get_bounding_box_center()); // set center of meshes to their bounding box center
+	front_wheels->set_center(front_wheels->get_bounding_box_center());
+	back_wheels->set_center(back_wheels->get_bounding_box_center());
 	const float lbm_radius=0.5f*back_wheels->get_min_size(), omega=lbm_u/lbm_radius;
 	lbm.voxelize_mesh_on_device(body);
 	lbm.voxelize_mesh_on_device(front_wheels, TYPE_S, front_wheels->get_center(), float3(0.0f), float3(omega, 0.0f, 0.0f)); // make wheels rotating
@@ -1063,7 +1617,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 		lbm.u.write_to_device();
 		lbm.run(1u);
 	}
-} /**/
+}
 
 
 
@@ -1130,7 +1684,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 /*void main_setup() { // raindrop impact; required extensions in defines.hpp: FP16C, VOLUME_FORCE, EQUILIBRIUM_BOUNDARIES, SURFACE, INTERACTIVE_GRAPHICS or GRAPHICS
 	// ################################################################## define simulation box size, viscosity and volume force ###################################################################
 	const uint3 lbm_N = resolution(float3(1.0f, 1.0f, 0.85f), 4000u); // input: simulation box aspect ratio and VRAM occupation in MB, output: grid resolution
-	float lbm_D = (float)lbm_N.x/5.0f;
+	float lbm_D = (float)lbm_N.x/5.0f; // drop diameter in LBM units
 	const float lbm_u = 0.05f; // impact velocity in LBM units
 	const float si_T = 0.003f; // simulated time in [s]
 	const float inclination = 20.0f; // impact angle [°], 0 = vertical
@@ -1155,7 +1709,7 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 	print_info("Fr = "+to_string(units.si_Fr(si_D, si_u, si_g), 6u));
 	print_info("Ca = "+to_string(units.si_Ca(si_u, si_rho, si_nu, si_sigma), 6u));
 	print_info("Bo = "+to_string(units.si_Bo(si_D, si_rho, si_g, si_sigma), 6u));
-	print_info(to_string(to_uint(1000.0f*si_T))+" ms = "+to_string(units.t(si_T))+" LBM time steps");
+	print_info(to_string(to_uint(1000.0f*si_T))+" ms = "+to_string(units.t(si_T))+" LBM time steps"); 
 	const float lbm_H = 0.4f*(float)lbm_N.x;
 	const float lbm_R = 0.5f*lbm_D; // drop radius
 	LBM lbm(lbm_N, 1u, 1u, 1u, lbm_nu, 0.0f, 0.0f, -lbm_f, lbm_sigma); // calculate values for remaining parameters in simulation units
@@ -1189,15 +1743,9 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 #if defined(GRAPHICS) && !defined(INTERACTIVE_GRAPHICS) && !defined(INTERACTIVE_GRAPHICS_ASCII)
 	lbm.run(0u, lbm_T); // initialize simulation
 	while(lbm.get_t()<=lbm_T) { // main simulation loop
-		if(lbm.graphics.next_frame(lbm_T, 20.0f)) { // generate video
-			lbm.graphics.set_camera_centered(-30.0f, 20.0f, 100.0f, 1.0f);
-			lbm.graphics.write_frame(get_exe_path()+"export/n/");
-			lbm.graphics.set_camera_centered(10.0f, 40.0f, 100.0f, 1.0f);
-			lbm.graphics.write_frame(get_exe_path()+"export/p/");
-			lbm.graphics.set_camera_centered(0.0f, 0.0f, 45.0f, 1.0f);
-			lbm.graphics.write_frame(get_exe_path()+"export/o/");
-			lbm.graphics.set_camera_centered(0.0f, 90.0f, 45.0f, 1.0f);
-			lbm.graphics.write_frame(get_exe_path()+"export/t/");
+		if(lbm.graphics.next_frame(lbm_T, 10.0f)) { // generate video
+			lbm.graphics.set_camera_centered( 238.5f,  18.8f, 100.0f, 0.472367f);
+			lbm.graphics.write_frame(get_exe_path()+"export/2/");
 		}
 		lbm.run(1u, lbm_T);
 	}
@@ -1246,7 +1794,16 @@ void main_setup() { // benchmark; required extensions in defines.hpp: BENCHMARK,
 		if(z==0) lbm.flags[n] = TYPE_S;
 	}); // ####################################################################### run simulation, export images and data ##########################################################################
 	lbm.graphics.visualization_modes = lbm.get_D()==1u ? VIS_PHI_RAYTRACE : VIS_PHI_RASTERIZE;
-	lbm.run();
+	
+
+	while(lbm.get_t()<=15000) { // main simulation loop
+		if(lbm.get_t()%50==0) { // generate video
+			lbm.graphics.set_camera_centered( -61.7f,  12.7f, 100.0f, 0.606531f);
+			lbm.graphics.write_frame(get_exe_path()+"export/3/");
+		}
+		//print_info("--------------------t: " + to_string(lbm.get_t()));
+		lbm.run(1u);
+	}
 } /**/
 
 

@@ -934,6 +934,21 @@ void LBM::run(const ulong steps, const ulong total_steps) { // initializes the L
 #if defined(INTERACTIVE_GRAPHICS)||defined(INTERACTIVE_GRAPHICS_ASCII)
 		while(!key_P&&running) sleep(0.016);
 		if(!running) break;
+		// 检查是否按下O键以导出速度场VTU文件
+		if(key_O) {
+			static ulong last_export_t = 0ull; // 记录上次导出的时间步，避免重复导出
+			if(get_t() != last_export_t) { // 确保不会在同一时间步重复导出
+				// Suppress per-file print_info: print_message() leads with \r and consecutive lines overwrite (u often invisible).
+				u.write_device_to_vtk("", true, false);
+				rho.write_device_to_vtk("", true, false);
+				flags.write_device_to_vtk("", true, false);
+				string vtk_ts = "00000000"+to_string(get_t());
+				vtk_ts = substring(vtk_ts, length(vtk_ts)-9u, 9u);
+				print_info("VTK export at step "+to_string(get_t())+": u-/rho-/flags-"+vtk_ts+".vtk");
+				last_export_t = get_t();
+			}
+			key_O = false; // 重置按键状态
+		}
 #endif // INTERACTIVE_GRAPHICS_ASCII || INTERACTIVE_GRAPHICS
 		clock.start();
 		do_time_step();
@@ -1002,6 +1017,20 @@ void LBM::integrate_particles(const ulong steps, const ulong total_steps, const 
 #if defined(INTERACTIVE_GRAPHICS)||defined(INTERACTIVE_GRAPHICS_ASCII)
 		while(!key_P&&running) sleep(0.016);
 		if(!running) break;
+		// 检查是否按下O键以导出速度场VTU文件
+		if(key_O) {
+			static ulong last_export_t = 0ull; // 记录上次导出的时间步，避免重复导出
+			if(get_t() != last_export_t) { // 确保不会在同一时间步重复导出
+				u.write_device_to_vtk("", true, false);
+				rho.write_device_to_vtk("", true, false);
+				flags.write_device_to_vtk("", true, false);
+				string vtk_ts = "00000000"+to_string(get_t());
+				vtk_ts = substring(vtk_ts, length(vtk_ts)-9u, 9u);
+				print_info("VTK export at step "+to_string(get_t())+": u-/rho-/flags-"+vtk_ts+".vtk");
+				last_export_t = get_t();
+			}
+			key_O = false; // 重置按键状态
+		}
 #endif // INTERACTIVE_GRAPHICS_ASCII || INTERACTIVE_GRAPHICS
 		clock.start();
 		for(uint d=0u; d<get_D(); d++) lbm_domain[d]->enqueue_integrate_particles(time_step_multiplicator);

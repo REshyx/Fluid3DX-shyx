@@ -81,3 +81,19 @@ elseif(FLUIDX3D_WITH_X11 AND APPLE)
 		message(WARNING "FluidX3D: X11/Xrandr not found (install XQuartz for INTERACTIVE_GRAPHICS). Build continues without X11.")
 	endif()
 endif()
+
+# Standalone tool: merge per-timestep flags/rho/u legacy VTK files from FluidX3D (key O export) -> bin/mergeVtk.exe
+add_executable(mergeVtk tools/fluidx3d_vtk_merge.cpp)
+set_target_properties(mergeVtk PROPERTIES
+	OUTPUT_NAME mergeVtk
+	RUNTIME_OUTPUT_DIRECTORY "${_fluidx3d_out}"
+	RUNTIME_OUTPUT_DIRECTORY_DEBUG "${_fluidx3d_out}"
+	RUNTIME_OUTPUT_DIRECTORY_RELEASE "${_fluidx3d_out}"
+	RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${_fluidx3d_out}"
+	RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${_fluidx3d_out}"
+)
+if(MSVC)
+	target_compile_options(mergeVtk PRIVATE /W3)
+else()
+	target_compile_options(mergeVtk PRIVATE -Wall -Wextra -O2)
+endif()
